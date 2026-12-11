@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Teqtron Marketing Agent — Approval Desk</title>
+    <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+    <!-- Top Navy Navigation Header (Matches Figure 3, Page 8) -->
+    <header class="topbar">
+        <div class="topbar-left">
+            <span class="brand-title">Teqtron Marketing Agent</span>
+            <span class="brand-subtitle">Approval desk</span>
+            <span id="dryRunBadge" class="pill pill-amber hidden">DRY-RUN MODE (SENDING OFF)</span>
+        </div>
+        <div class="topbar-right">
+            <span id="dailyRunStatus" class="pill pill-status">Daily run 06:00 · 0 accounts scanned · 0 drafts</span>
+            <button id="btnSeedDemo" class="btn-topbar" title="Load illustrative pilot accounts (Northfield, Halvorsen, Varden, Oakridge)">Load Demo Data</button>
+            <button id="btnRunDaily" class="btn-topbar">Run Daily 06:00 Job</button>
+            <span id="userBadge" class="user-badge">Not signed in</span>
+            <button id="btnLogout" class="btn-topbar hidden">Sign out</button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <!-- Left Sidebar Navigation (5 Pilot Screens + 2 Greyed-out Future Screens) -->
+        <aside class="sidebar">
+            <nav class="nav-list">
+                <button class="nav-item active" data-screen="queue">
+                    <span>Approval queue</span>
+                    <span id="badgeQueue" class="nav-count">0</span>
+                </button>
+                <button class="nav-item" data-screen="accounts">
+                    <span>Accounts</span>
+                    <span id="badgeAccounts" class="nav-count">0</span>
+                </button>
+                <button class="nav-item" data-screen="posts">
+                    <span>Post drafts</span>
+                    <span id="badgePosts" class="nav-count">0</span>
+                </button>
+                <button class="nav-item" data-screen="knowledge">
+                    <span>Knowledge &amp; ICPs</span>
+                </button>
+                <button class="nav-item" data-screen="results">
+                    <span>Pilot results</span>
+                </button>
+                <div class="nav-divider"></div>
+                <button class="nav-item disabled" disabled title="Phase 2 — Out of pilot scope">
+                    <span>Campaigns (later)</span>
+                </button>
+                <button class="nav-item disabled" disabled title="Phase 2 — Out of pilot scope">
+                    <span>Ads (later)</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="rule-pill">Model has NO send tool</div>
+                <div class="rule-sub">US &amp; Canada pilot · HubSpot SoR</div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="main-content">
+            <!-- Top KPI Summary Row (Figure 3) -->
+            <section class="kpi-row">
+                <div class="kpi-card">
+                    <div id="kpiWaiting" class="kpi-value">0</div>
+                    <div class="kpi-label">drafts waiting</div>
+                </div>
+                <div class="kpi-card">
+                    <div id="kpiApprovedWeek" class="kpi-value">0</div>
+                    <div class="kpi-label">approved this week</div>
+                </div>
+                <div class="kpi-card">
+                    <div id="kpiLightEditPct" class="kpi-value">0%</div>
+                    <div class="kpi-label">approved with light edits (target ≥ 70%)</div>
+                </div>
+                <div class="kpi-card">
+                    <div id="kpiRepliesMeetings" class="kpi-value">0</div>
+                    <div class="kpi-label">replies, <span id="kpiMeetingsCount">0</span> meetings</div>
+                </div>
+            </section>
+
+            <!-- Toast Notification Banner -->
+            <div id="toast" class="toast hidden"></div>
+
+            <!-- SCREEN 1: APPROVAL QUEUE -->
+            <section id="screen-queue" class="screen active">
+                <div class="queue-split">
+                    <div class="queue-list-panel">
+                        <div class="panel-header">
+                            <span>Queue (ranked by ICP score)</span>
+                            <select id="queueStatusFilter" class="select-sm">
+                                <option value="PENDING_REVIEW">Pending Review</option>
+                                <option value="APPROVED">Approved (Unsent)</option>
+                                <option value="SENT">Sent</option>
+                                <option value="REJECTED">Rejected</option>
+                            </select>
+                        </div>
+                        <div id="queueList" class="queue-list"></div>
+                    </div>
+
+                    <div id="queueDetail" class="queue-detail-panel">
+                        <div class="empty-state">Select an account from the queue to review its brief and drafts.</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SCREEN 2: ACCOUNTS -->
+            <section id="screen-accounts" class="screen">
+                <div class="card">
+                    <div class="card-header-row">
+                        <div>
+                            <h2>Accounts (Synced with HubSpot)</h2>
+                            <p class="muted">Every account evaluated by the Prospector, its offer line, ICP score, and status.</p>
+                        </div>
+                        <div class="actions-inline">
+                            <select id="accountOfferFilter" class="select-sm">
+                                <option value="">All Offer Lines</option>
+                                <option value="EDI_SAP_ORDER_AUTOMATION">EDI and SAP order automation</option>
+                                <option value="PLM_SERVICES">PLM services</option>
+                                <option value="INTEGRATION_MIDDLEWARE">Integration and middleware</option>
+                                <option value="AGENTIC_AI_PLM_ERP">Agentic AI for PLM and ERP</option>
+                            </select>
+                            <label class="btn-secondary file-btn">
+                                Import CSV
+                                <input id="csvFileInput" type="file" accept=".csv" hidden />
+                            </label>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Company</th>
+                                    <th>Offer Line</th>
+                                    <th>Score (F/I/T)</th>
+                                    <th>Country</th>
+                                    <th>Status</th>
+                                    <th>HubSpot ID</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="accountsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SCREEN 3: POST DRAFTS -->
+            <section id="screen-posts" class="screen">
+                <div class="card">
+                    <div class="card-header-row">
+                        <div>
+                            <h2>Weekly LinkedIn Post Drafts</h2>
+                            <p class="muted">Drafted weekly for the Teqtron company page and named practice leads. A person publishes every post by hand.</p>
+                        </div>
+                        <button id="btnGeneratePosts" class="btn-primary">Draft Weekly Posts Now</button>
+                    </div>
+                    <div id="postsList" class="posts-grid"></div>
+                </div>
+            </section>
+
+            <!-- SCREEN 4: KNOWLEDGE & ICPS -->
+            <section id="screen-knowledge" class="screen">
+                <div class="subtabs">
+                    <button class="subtab active" data-subtab="icps">4 Offer Line ICPs</button>
+                    <button class="subtab" data-subtab="kb">Knowledge Base &amp; Approved Claims</button>
+                    <button class="subtab" data-subtab="dnc">Do-Not-Contact List</button>
+                    <button class="subtab" data-subtab="inboxes">Sending Domain &amp; Inboxes</button>
+                </div>
+
+                <div id="subtab-icps" class="subtab-panel active"></div>
+
+                <div id="subtab-kb" class="subtab-panel">
+                    <div class="card">
+                        <h3>Add Approved Claim / Case Study / Voice Rule</h3>
+                        <form id="kbForm" class="form-grid">
+                            <select id="kbOfferLine" class="input">
+                                <option value="">Global (All Teqtron)</option>
+                                <option value="EDI_SAP_ORDER_AUTOMATION">EDI and SAP order automation</option>
+                                <option value="PLM_SERVICES">PLM services</option>
+                                <option value="INTEGRATION_MIDDLEWARE">Integration and middleware</option>
+                                <option value="AGENTIC_AI_PLM_ERP">Agentic AI for PLM and ERP</option>
+                            </select>
+                            <select id="kbType" class="input">
+                                <option value="APPROVED_CLAIM">Approved Claim</option>
+                                <option value="CASE_STUDY">Case Study</option>
+                                <option value="SERVICE_DECK">Service Deck Summary</option>
+                                <option value="VOICE_RULE">Voice Rule</option>
+                            </select>
+                            <input id="kbTitle" class="input" placeholder="Title" required />
+                            <input id="kbSource" class="input" placeholder="Source reference (deck/doc)" />
+                            <textarea id="kbContent" class="input full-span" rows="3" placeholder="Exact approved claim or proof point..." required></textarea>
+                            <button type="submit" class="btn-primary">Save to Knowledge Base</button>
+                        </form>
+                    </div>
+                    <div id="kbList" class="stack-list"></div>
+                </div>
+
+                <div id="subtab-dnc" class="subtab-panel">
+                    <div class="card">
+                        <h3>Add Do-Not-Contact Entry (Checked Before Research Starts)</h3>
+                        <form id="dncForm" class="form-grid">
+                            <input id="dncCompany" class="input" placeholder="Company name" />
+                            <input id="dncDomain" class="input" placeholder="Domain (e.g., acme.com)" />
+                            <input id="dncEmail" class="input" placeholder="Email (optional)" />
+                            <select id="dncCategory" class="input">
+                                <option value="CUSTOMER_ACTIVE_DEAL">Customer / Active Deal</option>
+                                <option value="PARTNER">Partner</option>
+                                <option value="COMPETITOR">Competitor</option>
+                                <option value="OPTED_OUT">Opted Out</option>
+                                <option value="MANUAL_BLOCK">Manual Block</option>
+                            </select>
+                            <input id="dncReason" class="input full-span" placeholder="Reason" />
+                            <button type="submit" class="btn-primary">Add to DNC List</button>
+                        </form>
+                    </div>
+                    <div id="dncList" class="stack-list"></div>
+                </div>
+
+                <div id="subtab-inboxes" class="subtab-panel">
+                    <div class="card">
+                        <h3>Secondary Sending Domain &amp; Warmed Inboxes</h3>
+                        <p class="muted">Never send cold outreach from main <code>teqtron.com</code>. Verify SPF, DKIM, DMARC, warm inboxes, and enforce per-inbox daily caps.</p>
+                        <div id="inboxesList" class="stack-list"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SCREEN 5: PILOT RESULTS -->
+            <section id="screen-results" class="screen">
+                <div class="card">
+                    <div class="card-header-row">
+                        <div>
+                            <h2>Section 12 Pilot Success Measures</h2>
+                            <p class="muted">Live comparison against pilot targets plus weekly learning proposals.</p>
+                        </div>
+                        <div class="actions-inline">
+                            <label class="toggle-wrap">
+                                <input id="toggleDryRun" type="checkbox" />
+                                <span>Dry-Run Mode (Sending OFF)</span>
+                            </label>
+                            <button id="btnGenerateWeeklyLearning" class="btn-primary">Run Weekly Learning Summary</button>
+                        </div>
+                    </div>
+                    <div id="resultsTargetGrid" class="results-grid"></div>
+                </div>
+
+                <div class="two-col">
+                    <div class="card">
+                        <h3>Performance by Offer Line</h3>
+                        <table class="data-table">
+                            <thead><tr><th>Offer Line</th><th>Accounts</th><th>Sent</th><th>Replies</th><th>Meetings</th></tr></thead>
+                            <tbody id="offerStatsBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="card">
+                        <h3>Rejection Reasons &amp; Costs</h3>
+                        <div id="rejectionBreakdown"></div>
+                        <div id="costBreakdown" class="cost-box"></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>Weekly Agent Learning Proposals (Scoring &amp; Prompts)</h3>
+                    <div id="weeklyProposalsList" class="stack-list"></div>
+                </div>
+
+                <div class="card">
+                    <h3>Recent Pipeline Runs</h3>
+                    <div id="runsList" class="stack-list"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Login Modal -->
+    <div id="loginModal" class="modal">
+        <div class="modal-card">
+            <h2>Sign in to Teqtron Approval Desk</h2>
+            <p class="muted">Every approval and rejection is logged under a named reviewer (Section 5).</p>
+            <form id="loginForm" class="stack-form">
+                <label>Reviewer username
+                    <input id="loginUsername" class="input" value="darshan" required />
+                </label>
+                <label>Password
+                    <input id="loginPassword" type="password" class="input" value="teqtron-admin-2026" required />
+                </label>
+                <div class="hint">Pilot accounts: <code>darshan</code> (admin), <code>edi-lead</code>, <code>plm-lead</code>, <code>integration-lead</code>, <code>ai-lead</code></div>
+                <div id="loginError" class="error-text hidden"></div>
+                <button type="submit" class="btn-primary full-width">Sign in</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Reject With Reason Modal -->
+    <div id="rejectModal" class="modal hidden">
+        <div class="modal-card">
+            <h3>Reject Draft with Reason</h3>
+            <p class="muted">Rejection reasons are saved to HubSpot and Claude's Memory so future scoring and drafts improve.</p>
+            <form id="rejectForm" class="stack-form">
+                <input type="hidden" id="rejectDraftId" />
+                <label>Primary reason
+                    <select id="rejectReason" class="input" required>
+                        <option value="WRONG_COMPANY">Wrong company / poor ICP fit</option>
+                        <option value="WRONG_PERSON">Wrong person / wrong title</option>
+                        <option value="WRONG_TONE">Wrong tone / too salesy</option>
+                        <option value="WRONG_CLAIM">Wrong or unverified claim</option>
+                        <option value="BAD_TIMING">Bad timing / weak trigger</option>
+                        <option value="DUPLICATE_OR_DNC">Duplicate or Do-Not-Contact</option>
+                        <option value="OTHER">Other</option>
+                    </select>
+                </label>
+                <label>Specific feedback for the agent
+                    <textarea id="rejectNote" class="input" rows="3" placeholder="Tell the agent what to avoid next time..."></textarea>
+                </label>
+                <div class="modal-actions">
+                    <button type="button" id="btnCancelReject" class="btn-secondary">Cancel</button>
+                    <button type="submit" class="btn-danger">Confirm Reject</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>
